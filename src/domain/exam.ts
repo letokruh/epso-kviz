@@ -1,6 +1,6 @@
 import type { CategoryName, ExamConfig, Question } from './types'
-import { META, questionsForGroup } from './questions'
-import { sample, shuffle, type Rng } from './rng'
+import { hasTwinIn, META, questionsForGroup } from './questions'
+import { shuffle, type Rng } from './rng'
 import { score as sessionScore, type SessionState } from './session'
 import { statFor, type ProgressData } from './progress'
 
@@ -16,19 +16,28 @@ const isUnseen = (p: ProgressData) => (q: Question) => statFor(p, q.id).seen ===
  * Unseen questions first (Pavol, 2026-11-04): every question in the real test is new, and a
  * mock built from questions already answered measures memory of this bank. Each group draws
  * from its unseen questions and tops up from the answered ones only when those run out.
+ * Two questions that test the same fact do not meet in one exam, unless that would put an
+ * answered question in place of an unseen one.
  */
 export function buildExam(rng: Rng, progress?: ProgressData): Question[] {
   const picked: Question[] = []
+  const ids = new Set<number>()
   for (const part of EXAM.composition) {
-    const pool = questionsForGroup(part.group)
-    if (!progress) {
-      picked.push(...sample(pool, part.count, rng))
-      continue
+    const end = picked.length + part.count
+    const pool = shuffle(questionsForGroup(part.group), rng)
+    const unseen = progress ? isUnseen(progress) : () => true
+    const fresh = pool.filter(unseen)
+    const seen = pool.filter((q) => !unseen(q))
+    for (const from of [fresh, seen]) {
+      for (const twinsToo of [false, true]) {
+        for (const q of from) {
+          if (picked.length >= end) break
+          if (ids.has(q.id) || (!twinsToo && hasTwinIn(q.id, ids))) continue
+          ids.add(q.id)
+          picked.push(q)
+        }
+      }
     }
-    const fresh = pool.filter(isUnseen(progress))
-    const seen = pool.filter((q) => !isUnseen(progress)(q))
-    const first = sample(fresh, Math.min(part.count, fresh.length), rng)
-    picked.push(...first, ...sample(seen, part.count - first.length, rng))
   }
   return shuffle(picked, rng)
 }

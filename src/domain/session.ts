@@ -1,4 +1,5 @@
 import type { Choice, Question } from './types'
+import { mixOptions } from './options'
 
 export interface AnswerRecord {
   id: number
@@ -13,10 +14,13 @@ export interface SessionState {
   records: AnswerRecord[]
   /** Fast lookup: question id -> chosen option. */
   chosen: Record<number, Choice>
+  /** The option order of this round (`mixOptions`); absent = the bank's own order. */
+  seed?: number
 }
 
-export function createSession(questions: Question[]): SessionState {
-  return { questions, index: 0, records: [], chosen: {} }
+export function createSession(questions: Question[], seed?: number): SessionState {
+  if (seed === undefined) return { questions, index: 0, records: [], chosen: {} }
+  return { questions: questions.map((q) => mixOptions(q, seed)), index: 0, records: [], chosen: {}, seed }
 }
 
 export function currentQuestion(s: SessionState): Question | undefined {

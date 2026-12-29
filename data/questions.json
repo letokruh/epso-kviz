@@ -92,11 +92,11 @@
  {
   "id": 9,
   "cat": "AI Engineering & Operations",
-  "q": "An assistant must answer from a document corpus that is amended weekly, and each answer must cite its source. The architecture that satisfies both requirements is:",
+  "q": "An assistant must answer from 200,000 documents, some of which are amended every week, and each answer must cite the passage it rests on. The architecture that satisfies both requirements is:",
   "a": "fine-tuning weekly on the amended corpus, with the source recorded in the answer",
   "b": "retrieval at query time over a versioned store, with retrieved passages cited",
   "c": "a cached question-and-answer store, rebuilt from the corpus after each amendment",
-  "d": "a long system prompt containing the corpus, refreshed whenever a document changes",
+  "d": "a long system prompt holding all the documents, refreshed whenever one of them changes",
   "correct": "b",
   "explain": "Retrieval separates volatile knowledge from the model and makes the cited passage an actual object the answer was conditioned on. Weekly fine-tuning is the tempting alternative, but it gives no traceable source for any individual claim and turns every amendment into a training run."
  },
@@ -158,11 +158,11 @@
  {
   "id": 15,
   "cat": "AI Engineering & Operations",
-  "q": "An assistant retrieves the right documents, but its answers keep ignoring the house style and the required section ordering, even after extensive prompt iteration. The appropriate next step is:",
+  "q": "An assistant retrieves the right documents, but its answers keep ignoring the house style and the required section ordering, even with several worked examples in the prompt. The appropriate next step is:",
   "a": "fine-tune on curated examples of correctly formatted answers, retrieval unchanged",
   "b": "add the style guide to the retrieval corpus so that the format rules are retrievable",
   "c": "post-process the generated answer with a template that reorders the sections",
-  "d": "move the rules into a longer system prompt with several fully worked examples",
+  "d": "retrieve more passages per question so that more of the house texts are in view",
   "correct": "a",
   "explain": "Form and behaviour are what fine-tuning is for, and the knowledge path stays with retrieval. Post-processing with a template is the tempting deterministic fix, but it can only reorder sections the model has already emitted and labelled, and it cannot install house style inside the prose itself."
  },
@@ -473,13 +473,13 @@
  {
   "id": 42,
   "cat": "AI Engineering & Operations",
-  "q": "A structured extraction job must return the same JSON for the same invoice on every run, for audit purposes. The decoding configuration to use is:",
-  "a": "temperature at zero with a high top-k, so that no valid token is excluded",
-  "b": "temperature at zero, plus a fixed seed where the provider supports one",
-  "c": "a moderate temperature with top-p narrowed to the most probable tokens",
-  "d": "the provider defaults, with three samples reduced to one by majority vote",
+  "q": "A structured extraction job must return the same JSON for the same invoice on every run. The provider does not promise identical output for identical input. What secures the requirement?",
+  "a": "setting temperature to zero and passing the same seed with each of the requests",
+  "b": "storing the first accepted result per invoice and returning that copy afterwards",
+  "c": "setting a low temperature with top-p narrowed to the most probable tokens",
+  "d": "taking three samples at the default settings and returning the majority answer",
   "correct": "b",
-  "explain": "Greedy decoding with a pinned seed is the closest available approach to reproducibility; note that batching and hardware differences can still produce variation, so the extracted values should also be stored. Majority voting over three samples is the tempting robustness trick but produces no guarantee that two runs agree."
+  "explain": "Only a stored result is the same by construction. Temperature zero with a fixed seed is the tempting answer: it makes repeats far more alike, but batching, hardware and model updates can still change the output, and the provider gives no promise. Majority voting reduces variation between runs without removing it."
  },
  {
   "id": 43,
@@ -583,13 +583,13 @@
  {
   "id": 52,
   "cat": "AI Engineering & Operations",
-  "q": "Self-attention cost grows quadratically with sequence length. For a system that must answer questions over 500-page documents, the direct consequence is:",
-  "a": "generation slows because each output token attends only to the latest window",
-  "b": "long inputs must be chunked and retrieved over rather than passed in whole",
-  "c": "memory grows with the vocabulary size rather than with the number of tokens",
-  "d": "the model cannot attend to tokens beyond the positional range it was trained on",
-  "correct": "b",
-  "explain": "Quadratic cost is why whole-corpus prompting does not scale and why retrieval remains the standard architecture for long-document question answering. The positional range limit is a true statement about models, but it follows from how they were trained, not from the cost of attention."
+  "q": "In standard full self-attention, every token is compared with every other token. If the input becomes twice as long, the attention computation grows by a factor of about:",
+  "a": "eight, because queries, keys and values each double along with the input",
+  "b": "two, because each token still passes through the same number of layers",
+  "c": "one, because all the tokens are processed in parallel within each layer",
+  "d": "four, because the number of token pairs grows with the square of the length",
+  "correct": "d",
+  "explain": "The number of pairs is the square of the length, so doubling the input makes about four times the attention work. Parallel processing is the tempting answer, but it spreads the work over the hardware and does not reduce it. The feed-forward layers do grow by a factor of two, which is why the question names attention."
  },
  {
   "id": 53,
@@ -649,24 +649,24 @@
  {
   "id": 58,
   "cat": "AI Engineering & Operations",
-  "q": "Offline evaluation showed a clear win on a 2 000-item set, but a two-week experiment on 3% of traffic shows no significant difference. Before concluding the model is no better, check:",
-  "a": "whether the two arms were assigned per user or per request within a session",
-  "b": "whether the offline set was scored with the same prompt that production uses",
-  "c": "whether 3% of traffic over two weeks can detect an effect of that size at all",
-  "d": "whether the online metric was computed over all users or only the exposed ones",
-  "correct": "c",
-  "explain": "A null result from an underpowered experiment is not evidence of no effect; the minimum detectable effect at that exposure and duration has to be computed first. Assignment-unit and metric-scope errors are real experiment defects, but they typically bias or inflate an estimate rather than explain a flat one."
+  "q": "A new feature raised task completion by 5% in a lab test. A live experiment on all users finds no difference; it could detect an overall lift of 2% or more. Logs show that 10% of users opened the feature, and they resemble the rest. What do the figures support?",
+  "a": "the lab sample was too small, since live results would otherwise have repeated it",
+  "b": "the gain did not transfer, since a real 5% lift would show in a test that detects 2%",
+  "c": "the random split failed, since a feature that works must move the overall figure",
+  "d": "no verdict yet, since a 5% lift among those who opened it is about 0.5% overall",
+  "correct": "d",
+  "explain": "If only one user in ten opens the feature, a 5% lift among them is about 0.5% over all users, below the 2% the experiment can detect. Reading the flat result as a failure to transfer is the tempting mistake. The next step is to compare, in both arms, only the users who had the chance to open it."
  },
  {
   "id": 59,
   "cat": "AI Engineering & Operations",
-  "q": "Six AI pilots have demonstrated value and each has an approved budget, yet none has reached production. The team lead's first structural fix is:",
-  "a": "name a production owner and an on-call support route for each candidate system",
-  "b": "raise the pilots' model quality until stakeholders feel confident enough to proceed",
-  "c": "rank the six by expected benefit and take only the top two forward this year",
-  "d": "consolidate the pilots onto one platform so that fewer stacks need maintaining",
+  "q": "A team estimates the migration of an AI service at 4 weeks if all goes well, 6 weeks most likely and 14 weeks at worst. By the three-point (PERT) formula, the expected duration is:",
+  "a": "7 weeks, weighting the most likely value four times",
+  "b": "6 weeks, taking the most likely value as it stands",
+  "c": "9 weeks, taking the midpoint of the best and the worst",
+  "d": "8 weeks, averaging the three values with equal weight",
   "correct": "a",
-  "explain": "Pilots stall at operations, not at modelling or funding: nothing can be accepted into service with no one accountable for it at 03:00. Platform consolidation is the tempting structural move, but a shared stack with no named owner still has nobody to accept the system into service."
+  "explain": "PERT gives (4 + 4 × 6 + 14) / 6 = 42 / 6 = 7 weeks. The plain average of 8 is the tempting answer; it is the triangular estimate, which gives the three values equal weight."
  },
  {
   "id": 60,
@@ -748,13 +748,13 @@
  {
   "id": 67,
   "cat": "AI Engineering & Operations",
-  "q": "An inference service is latency-bound at peak while GPU utilisation stays under 40%. The first lever to reach for is:",
+  "q": "An LLM inference server processes requests one at a time. At peak a queue builds up while the GPU's compute is under 40% busy. No hardware can be added and the model must stay unchanged. Which change puts the idle compute to use?",
   "a": "enlarging the context window so that fewer separate requests are needed",
-  "b": "adding replicas behind the load balancer to spread the requests more evenly",
+  "b": "moving the queue to a faster message broker so that requests arrive sooner",
   "c": "quantising the model to four-bit precision to reduce memory bandwidth pressure",
   "d": "continuous batching, so that concurrent sequences share each forward pass",
   "correct": "d",
-  "explain": "Idle accelerators with queued requests is the signature of under-batching, and in-flight batching fills each forward pass from the live queue. Adding replicas is the tempting reflex, but it buys more idle hardware and leaves the utilisation figure exactly where it was."
+  "explain": "Requests handled one by one leave the accelerator idle while others wait; continuous batching fills each forward pass from the live queue. Quantisation is the tempting lever and may speed up each request, but the server would still run them one at a time."
  },
  {
   "id": 68,
@@ -770,13 +770,13 @@
  {
   "id": 69,
   "cat": "AI Engineering & Operations",
-  "q": "A business unit wants an assistant answering questions on a regulation amended every few weeks, and insists on fine-tuning. The strongest advice to give them is:",
-  "a": "recommend retrieval over a versioned store with citations, fine-tuning for tone",
-  "b": "proceed as asked, since fine-tuning consistently beats prompting on domain accuracy",
-  "c": "recommend a longer context window and the full regulation included in every request",
-  "d": "decline the project, because frequently changing knowledge cannot be served reliably",
+  "q": "A business unit wants an assistant over 40,000 pages of regulations, amended every few weeks, with the source passage shown for each answer. It insists on fine-tuning. The strongest advice is to:",
+  "a": "use retrieval over a versioned store with citations, and fine-tune only for tone",
+  "b": "proceed as asked, since fine-tuning stores the current text in the model's weights",
+  "c": "include the full set of regulations in the prompt of every request instead",
+  "d": "decline the project, because frequently changing texts cannot be served reliably",
   "correct": "a",
-  "explain": "Volatile, citable knowledge belongs in retrieval, and the advisory skill is redirecting the request to the architecture that meets the unit's real goal. Declining is the tempting purist response, but the requirement is entirely serviceable once the mechanism is chosen correctly."
+  "explain": "Text that changes every few weeks and must be cited belongs in retrieval, where an amendment is a document update and the passage can be shown. Putting all of it in the prompt is the tempting shortcut, but 40,000 pages run to tens of millions of tokens per request. Fine-tuning gives no source for an individual claim."
  },
  {
   "id": 70,
@@ -1056,13 +1056,13 @@
  {
   "id": 1007,
   "cat": "AI Act & Governance",
-  "q": "The same force later runs facial recognition over stored CCTV recordings to identify a robbery suspect. This use is:",
+  "q": "A police force runs facial recognition over stored CCTV recordings to search for a named robbery suspect. Once the high-risk rules of the AI Act apply, this use is:",
   "a": "unregulated by the AI Act, since the footage was lawfully recorded before any AI was applied",
   "b": "prohibited under Art 5, which treats recorded and live biometric identification identically",
   "c": "permitted without conditions where a court has already authorised the underlying investigation",
   "d": "high-risk under Annex III point 1, subject to extra deployer safeguards in Art 26(10)",
   "correct": "d",
-  "explain": "Only real-time remote biometric identification for law enforcement sits in Art 5; post-remote use is high-risk, and Art 26(10) requires authorisation requested no later than 48 hours after use plus annual reporting. Collapsing the two is the standard trap.",
+  "explain": "Only real-time remote biometric identification for law enforcement sits in Art 5; post-remote use is high-risk. For the targeted search of a suspect, Art 26(10) requires an authorisation, beforehand or within 48 hours, and annual reports. The authorisation is not needed for the initial identification of a potential suspect based on objective and verifiable facts directly linked to the offence.",
   "sources": [
    {
     "doc": "ai-act",
@@ -1073,9 +1073,14 @@
     "doc": "ai-act",
     "ref": "Art 26(10)",
     "quote": "Deployers shall submit annual reports to the relevant market surveillance and national data protection authorities on their use of post-remote biometric identification systems"
+   },
+   {
+    "doc": "ai-act",
+    "ref": "Art 26(10)",
+    "quote": "except when it is used for the initial identification of a potential suspect based on objective and verifiable facts directly linked to the offence"
    }
   ],
-  "verified": "2026-10-25"
+  "verified": "2026-12-29"
  },
  {
   "id": 1008,
@@ -1180,18 +1185,23 @@
  {
   "id": 1013,
   "cat": "AI Act & Governance",
-  "q": "After the Digital Omnibus, an AI component embedded in industrial machinery is classified:",
-  "a": "under Annex I Section A, with high-risk obligations applying from 2 December 2027",
-  "b": "under Annex I Section B, with high-risk obligations applying from 2 August 2028",
-  "c": "outside the high-risk tiers, machinery being governed solely by the Machinery Regulation",
-  "d": "under Annex III point 2, as a safety component of critical industrial infrastructure",
+  "q": "A high-risk AI system is a safety component of a machine under the Machinery Regulation. Leaving aside the rules on sandboxes, which provisions of the AI Act apply to it directly after the Digital Omnibus?",
+  "a": "those on Annex III systems, as machinery now counts as critical infrastructure",
+  "b": "only Art 6(1), Art 60a and Arts 102 to 112, as machinery is now in Annex I Section B",
+  "c": "none of them, as the Machinery Regulation replaces the AI Act for all machines",
+  "d": "all of Chapter III from 2 December 2027, as machinery is still in Annex I Section A",
   "correct": "b",
-  "explain": "The Omnibus narrowed the Art 6(1) safety-component test and moved machinery AI into Annex I Section B, whose high-risk duties bite on 2 August 2028; the 2 December 2027 date belongs to stand-alone Annex III systems. The Machinery Regulation continues to apply in parallel rather than displacing the AI Act. Art 2(2) limits the AI Act for Section B products to Art 6(1), Art 60a and Arts 102 to 112; the Chapter III requirements reach AI-enabled machinery through delegated acts amending Annex III to Reg. (EU) 2023/1230.",
+  "explain": "The Omnibus moved the Machinery Regulation from Section A to Section B of Annex I, and for Section B products Art 2(2) leaves only Art 6(1), Art 60a and Arts 102 to 112, plus the sandbox rules in Arts 57 to 59 where the requirements have been integrated. The Chapter III requirements reach machinery through delegated acts under the Machinery Regulation itself. Section A is the tempting answer because that is where machinery stood in the 2024 text.",
   "sources": [
    {
     "doc": "ai-omnibus",
     "ref": "Art 1(41) (amending AI Act Annex I)",
     "quote": "in Section A, point 1 is deleted;"
+   },
+   {
+    "doc": "ai-omnibus",
+    "ref": "Recital 42",
+    "quote": "by moving Regulation (EU) 2023/1230 from Section A to Section B of Annex I to Regulation (EU) 2024/1689"
    },
    {
     "doc": "ai-omnibus",
@@ -1209,7 +1219,7 @@
     "quote": "When adopting the delegated acts referred to in the third paragraph, the Commission shall take into account the objectives of Regulation (EU) 2024/1689 and ensure a level of protection consistent with that Regulation. Those delegated acts shall apply by 2 August 2028."
    }
   ],
-  "verified": "2026-10-25"
+  "verified": "2026-12-29"
  },
  {
   "id": 1014,
@@ -1498,14 +1508,19 @@
  {
   "id": 1025,
   "cat": "AI Act & Governance",
-  "q": "An insurer buys a third-party claims-triage system, markets it under its own brand and retrains it on its own data. Under the value-chain rules the insurer:",
-  "a": "becomes the provider and takes on the full set of provider obligations",
-  "b": "shares provider obligations jointly and severally with the original developer",
-  "c": "stays a deployer but must obtain the original provider's written consent",
-  "d": "becomes an importer, with the verification duties attached to that role",
+  "q": "An insurer buys a high-risk AI system that prices life insurance and markets it under its own brand. No contract says otherwise. Once the high-risk rules apply, under Art 25 of the AI Act the insurer:",
+  "a": "is considered the provider and is subject to the provider's obligations",
+  "b": "becomes an importer, with the verification duties of that role",
+  "c": "shares the provider's obligations jointly with the original developer",
+  "d": "stays a deployer but needs the original provider's written consent",
   "correct": "a",
-  "explain": "Art 25(1) shifts provider status to anyone who puts their name or trademark on a high-risk system, makes a substantial modification, or changes its purpose so that it becomes high-risk. The original provider must then cooperate and supply information under Art 25(2); liability is not shared jointly.",
+  "explain": "Art 25(1)(a) treats anyone who puts their name or trademark on a high-risk AI system already on the market as its provider, unless a contract allocates the obligations otherwise. The original provider is then no longer considered the provider of that system, so the obligations are not shared. Risk assessment and pricing in life and health insurance is high-risk under Annex III point 5(c).",
   "sources": [
+   {
+    "doc": "ai-act",
+    "ref": "Art 25(1)",
+    "quote": "shall be considered to be a provider of a high-risk AI system for the purposes of this Regulation and shall be subject to the obligations of the provider under Article 16"
+   },
    {
     "doc": "ai-act",
     "ref": "Art 25(1)(a)",
@@ -1515,9 +1530,14 @@
     "doc": "ai-omnibus",
     "ref": "Art 1(12) (amending AI Act Art 25)",
     "quote": "the provider that initially placed the AI system on the market or put it into service shall no longer be considered to be a provider of that specific AI system for the purposes of this Regulation."
+   },
+   {
+    "doc": "ai-act",
+    "ref": "Annex III, point 5(c)",
+    "quote": "AI systems intended to be used for risk assessment and pricing in relation to natural persons in the case of life and health insurance"
    }
   ],
-  "verified": "2026-10-25"
+  "verified": "2026-12-29"
  },
  {
   "id": 1026,
@@ -2346,13 +2366,13 @@
  {
   "id": 1059,
   "cat": "AI Act & Governance",
-  "q": "How are administrative fines calculated for an SME or a small mid-cap company?",
+  "q": "How are administrative fines under Article 99 of the AI Act capped for SMEs, including start-ups?",
   "a": "only the fixed amounts apply, turnover percentages being reserved for large firms",
   "b": "the same brackets apply, but capped at the lower of the percentage or fixed amount",
   "c": "fines are replaced by corrective measures unless the infringement is a repeat one",
   "d": "the same brackets apply, but reduced by half for a first infringement of the Act",
   "correct": "b",
-  "explain": "Art 99(6) caps SME and start-up fines at the lower of the two figures rather than the higher. The Omnibus added Art 99(6a) giving small mid-caps — fewer than 750 staff and turnover up to EUR 150 million or balance sheet up to EUR 129 million under Commission Recommendation (EU) 2025/1099 — the same lower cap, but only for the paragraph 4 and 5 brackets; a small mid-cap breaching Art 5 still faces the full EUR 35 million or 7%.",
+  "explain": "Art 99(6) caps SME and start-up fines at the lower of the two figures rather than the higher. Fines on providers of general-purpose AI models fall under Art 101, which has no such rule for SMEs. The Omnibus added Art 99(6a) giving small mid-caps — fewer than 750 staff and turnover up to EUR 150 million or balance sheet up to EUR 129 million under Commission Recommendation (EU) 2025/1099 — the same lower cap, but only for the paragraph 4 and 5 brackets; a small mid-cap breaching Art 5 still faces the full EUR 35 million or 7%.",
   "sources": [
    {
     "doc": "ai-act",
@@ -2370,7 +2390,7 @@
     "quote": "means a small mid-cap enterprise as defined in point (2) of the Annex to Recommendation (EU) 2025/1099;"
    }
   ],
-  "verified": "2026-10-25"
+  "verified": "2026-12-29"
  },
  {
   "id": 1060,
@@ -2495,13 +2515,13 @@
  {
   "id": 1065,
   "cat": "AI Act & Governance",
-  "q": "A Commission service wants to send documents containing personal data to a US-hosted model API. The governing question is primarily:",
-  "a": "Chapter V transfer rules: adequacy, or safeguards plus a transfer assessment",
+  "q": "A national ministry wants to send documents containing personal data to a model API hosted in a third country. Which rules decide whether the transfer may take place?",
+  "a": "Chapter V of the GDPR, for example on adequacy decisions and safeguards",
   "b": "the Cyber Resilience Act's requirements for products with digital elements",
   "c": "the Data Act's rules on switching between data-processing service providers",
   "d": "Art 50 of the AI Act, through its transparency duties for generated content",
   "correct": "a",
-  "explain": "Sending personal data to a third-country API is an international transfer requiring an adequacy decision or appropriate safeguards, and in practice a transfer impact assessment. The AI Act contains no transfer regime at all, which is why the Art 50 option is a plausible-looking dead end.",
+  "explain": "Chapter V of the GDPR allows a transfer to a third country on an adequacy decision, or with appropriate safeguards, enforceable rights and effective remedies; Art 49 adds derogations for specific situations. The AI Act contains no transfer regime, which is why the Art 50 option is a plausible-looking dead end. For Union institutions the parallel rules are in Chapter V of Regulation (EU) 2018/1725.",
   "sources": [
    {
     "doc": "gdpr",
@@ -2514,7 +2534,7 @@
     "quote": "In the absence of a decision pursuant to Article 45(3), a controller or processor may transfer personal data to a third country or an international organisation only if the controller or processor has provided appropriate safeguards"
    }
   ],
-  "verified": "2026-10-25"
+  "verified": "2026-12-29"
  },
  {
   "id": 1066,
@@ -2973,11 +2993,11 @@
   "cat": "EU Digital Policy & Strategy",
   "q": "The Data Act's chapter on data-processing services obliges providers to:",
   "a": "notify the Commission of every processing operation carried out on behalf of a public sector customer",
-  "b": "remove contractual, commercial and technical obstacles to switching, and phase out switching charges",
+  "b": "remove contractual, commercial and technical obstacles to switching, with no switching charges from 12 January 2027",
   "c": "obtain authorisation from the national market surveillance authority before offering services in a Member State",
   "d": "keep all data belonging to customers established in the Union stored and processed on Union territory",
   "correct": "b",
-  "explain": "Switching and interoperability are the Data Act's answer to cloud lock-in, with switching charges withdrawn after a transition period. Data localisation was deliberately not adopted — the Act addresses portability, and separately restricts unlawful third-country access to non-personal data held in the Union.",
+  "explain": "Switching and interoperability are the Data Act's answer to cloud lock-in: reduced switching charges were allowed until 12 January 2027 and none may be imposed from that date. Data localisation was deliberately not adopted — the Act addresses portability, and separately restricts unlawful third-country access to non-personal data held in the Union.",
   "sources": [
    {
     "doc": "data-act",
@@ -2990,7 +3010,7 @@
     "quote": "From 12 January 2027, providers of data processing services shall not impose any switching charges on the customer for the switching process."
    }
   ],
-  "verified": "2026-10-25"
+  "verified": "2026-12-29"
  },
  {
   "id": 2011,
@@ -3275,11 +3295,11 @@
   "cat": "EU Digital Policy & Strategy",
   "q": "InvestAI, announced at the Paris AI Action Summit in February 2025, is:",
   "a": "a €2 billion instrument financing the national AI strategies coordinated through the Coordinated Plan on AI",
-  "b": "a mobilisation of around €200 billion for AI investment, including a €20 billion fund for gigafactories",
+  "b": "a mobilisation of around €200 billion for AI investment, including a €20 billion facility for gigafactories",
   "c": "a €20 billion Union guarantee scheme covering liability claims arising from general-purpose AI models",
   "d": "a €200 billion budget line in the multiannual financial framework reserved for grants to AI research",
   "correct": "b",
-  "explain": "InvestAI combines public and private sources, with a dedicated €20 billion InvestAI Facility, developed with the EIB Group, targeting up to five AI gigafactories. It is not an MFF budget line: the money is leveraged from existing programmes, national contributions and private investors.",
+  "explain": "InvestAI combines public and private sources, with a dedicated €20 billion InvestAI Facility, developed with the EIB Group and announced as targeting up to five AI gigafactories. It is not an MFF budget line: the money is leveraged from existing programmes, national contributions and private investors.",
   "sources": [
    {
     "doc": "ai-continent",
@@ -3292,7 +3312,7 @@
     "quote": "the launch of the InvestAI Facility, with a view to mobilise EUR 20 billion investment for AI infrastructure, notably targeting up to 5 AI Gigafactories across the Union."
    }
   ],
-  "verified": "2026-10-25"
+  "verified": "2026-12-29"
  },
  {
   "id": 2025,
@@ -3441,13 +3461,13 @@
  {
   "id": 2035,
   "cat": "EU Digital Policy & Strategy",
-  "q": "Compared with other jurisdictions, the AI Act's treatment of general-purpose AI models is distinctive because it:",
-  "a": "imposes binding statutory duties on model providers where most comparable regimes still rely mainly on voluntary commitments",
-  "b": "prohibits release of model weights above a defined training-compute threshold to any third party",
-  "c": "requires model providers to obtain prior authorisation from a supervisory authority before any training run begins",
-  "d": "applies only to models developed inside the Union, leaving imported models to national rules",
+  "q": "The AI Act's obligations for providers of general-purpose AI models apply to:",
+  "a": "providers placing such models on the market in the Union, wherever they are established",
+  "b": "providers whose models exceed the systemic-risk compute threshold, and no others",
+  "c": "providers that hold a prior authorisation from a supervisory authority to train a model",
+  "d": "providers established in the Union, leaving imported models to the law of each Member State",
   "correct": "a",
-  "explain": "Chapter V is the first binding legal regime for model providers, covering documentation, copyright policy, training-content summaries and, above the systemic-risk threshold, evaluation and incident reporting. There is no ex-ante authorisation: obligations attach when a model is placed on the market, not before training.",
+  "explain": "Art 2(1)(a) covers providers placing general-purpose AI models on the market in the Union irrespective of whether they are established in the Union or in a third country. There is no authorisation before training. The compute threshold adds duties for models with systemic risk; the baseline duties of Art 53 apply below it too.",
   "sources": [
    {
     "doc": "ai-act",
@@ -3460,16 +3480,16 @@
     "quote": "placing on the market general-purpose AI models in the Union, irrespective of whether those providers are established or located within the Union or in a third country;"
    }
   ],
-  "verified": "2026-10-25"
+  "verified": "2026-12-29"
  },
  {
   "id": 2036,
   "cat": "EU Digital Policy & Strategy",
-  "q": "In Commission usage, technological sovereignty in AI policy means:",
-  "a": "reducing critical dependencies in compute, cloud and models by building Union capacity while staying open",
-  "b": "giving Union-based providers preference in the public procurement of cloud and AI services",
-  "c": "requiring that data generated within the Union be stored and processed on Union territory by Union-based providers",
-  "d": "screening every foreign direct investment in companies developing general-purpose AI models",
+  "q": "In the AI Continent Action Plan, the Commission's concern about technological dependence leads it to:",
+  "a": "build Union capacity in compute, cloud and models so as to reduce dependencies",
+  "b": "oblige public bodies to buy cloud and AI services exclusively from Union-based providers",
+  "c": "require that data generated within the Union be stored and processed on Union territory by Union-based providers",
+  "d": "screen every foreign direct investment in companies developing general-purpose AI models",
   "correct": "a",
   "explain": "The concept is capacity and resilience — the Chips Act, EuroHPC and AI Factories, InvestAI — and the Commission consistently frames it as open strategic autonomy rather than autarky. Data localisation is a much narrower measure the Union has largely avoided in its data legislation.",
   "sources": [
@@ -3484,7 +3504,7 @@
     "quote": "While access to innovative and affordable cloud services is vital for EU competitiveness, an excessive dependence on non-EU infrastructure may bring economic security risks"
    }
   ],
-  "verified": "2026-10-25"
+  "verified": "2026-12-29"
  },
  {
   "id": 2038,
@@ -3537,13 +3557,13 @@
  {
   "id": 2041,
   "cat": "EU Digital Policy & Strategy",
-  "q": "A minister asks whether the EU rolled back its AI rules in 2026. The most accurate answer is that the Commission:",
+  "q": "A minister asks whether the EU rolled back its AI rules in 2026. The most accurate answer is that the Digital Omnibus on AI:",
   "a": "withdrew the AI Act and replaced it with a voluntary code negotiated with the main model providers",
   "b": "transferred enforcement to the Member States and gave up the Commission's own supervisory powers",
   "c": "suspended application of the whole Act until harmonised European standards are cited in the Official Journal of the Union",
-  "d": "deferred the high-risk obligations and lightened documentation duties, keeping prohibitions and GPAI rules in force",
+  "d": "deferred the high-risk obligations and eased some paperwork, while adding prohibitions and keeping GPAI rules in force",
   "correct": "d",
-  "explain": "Regulation (EU) 2026/1744 postponed Annex III duties to 2 December 2027 and Annex I to 2 August 2028 and simplified documentation, but Article 5 and Chapter V continued to apply and the Commission retained its GPAI enforcement powers. Simplification changed timing and burden, not the substance of the prohibitions.",
+  "explain": "Regulation (EU) 2026/1744 postponed Annex III duties to 2 December 2027 and Annex I to 2 August 2028 and simplified documentation, but Article 5 and Chapter V continued to apply and the Commission retained its GPAI enforcement powers. It also added two prohibitions to Article 5(1), points (ba) and (bb), which apply from 2 December 2026.",
   "sources": [
    {
     "doc": "ai-omnibus",
@@ -3554,9 +3574,14 @@
     "doc": "ai-omnibus",
     "ref": "Art 1(10) (amending AI Act Art 11(1))",
     "quote": "SMEs, including start-ups, and SMCs, may provide the elements of the technical documentation specified in Annex IV in a simplified manner."
+   },
+   {
+    "doc": "ai-omnibus",
+    "ref": "Art 1(40) (amending AI Act Art 113)",
+    "quote": "with the exception of Article 5(1), first subparagraph, points (ba) and (bb), and Article 5(1a) and (1b) which shall apply from 2 December 2026"
    }
   ],
-  "verified": "2026-10-25"
+  "verified": "2026-12-29"
  },
  {
   "id": 2042,
@@ -3567,7 +3592,7 @@
   "c": "the AI Office, which supervises Union bodies as well as general-purpose model providers",
   "d": "the European Data Protection Supervisor, which may also fine Union institutions and bodies",
   "correct": "d",
-  "explain": "Article 74(9) designates the EDPS for Union institutions, bodies, offices and agencies falling within the Act's scope, with fining powers under Article 100. The AI Office is the tempting answer, but its direct supervisory mandate covers general-purpose AI models, not the institutions' own use of AI systems.",
+  "explain": "Article 74(9) designates the EDPS for Union institutions, bodies, offices and agencies falling within the Act's scope, with fining powers under Article 100. The AI Office is the tempting answer, but its supervision concerns general-purpose AI models and certain systems under Article 75, not the institutions' own use of AI.",
   "sources": [
    {
     "doc": "ai-act",
@@ -3580,7 +3605,7 @@
     "quote": "The European Data Protection Supervisor may impose administrative fines on Union institutions, bodies, offices and agencies falling within the scope of this Regulation."
    }
   ],
-  "verified": "2026-10-25"
+  "verified": "2026-12-29"
  },
  {
   "id": 2043,
@@ -4182,10 +4207,10 @@
  {
   "id": 2073,
   "cat": "EU Digital Policy & Strategy",
-  "q": "In technology watch on the general-purpose AI ecosystem, which observation is the most robust basis for concern about concentration?",
+  "q": "Which observation in the International AI Safety Report of January 2025 supports concern about concentration in general-purpose AI?",
   "a": "training costs have fallen far enough that a mid-sized firm could now train a frontier model of its own",
   "b": "concentration in the general-purpose AI market eased during 2024 as more providers entered",
-  "c": "frontier training depends on a small number of accelerator suppliers and hyperscale cloud operators",
+  "c": "just three companies control about two thirds of the market for cloud computing services",
   "d": "most of the world's most capable models are now developed inside the European Union",
   "correct": "c",
   "explain": "Access to advanced chips and hyperscale cloud is genuinely narrow: developers depend on a few companies for GPUs, and three companies control about two-thirds of cloud computing. Concentration did not ease in 2024, most notable models in 2023 came from the US rather than the EU, and a state-of-the-art model can cost hundreds of millions of dollars to develop, well beyond a mid-sized firm.",
@@ -4226,7 +4251,7 @@
     "quote": "Taiwan Semiconductor Manufacturing Company (TSMC), the world’s largest semiconductor manufacturer and the main supplier of chips to AI hardware firms such as Nvidia"
    }
   ],
-  "verified": "2026-10-29"
+  "verified": "2026-12-29"
  },
  {
   "id": 2074,
@@ -4376,13 +4401,13 @@
  {
   "id": 2079,
   "cat": "EU Digital Policy & Strategy",
-  "q": "The latest State of the Digital Decade report projects that the Union will fall several million short of its 20 million ICT specialists target by 2030. The most defensible inference is:",
-  "a": "the gap will close by itself as AI tools reduce the skills needed for information technology work",
-  "b": "the shortfall lies in graduate flows and reskilling capacity, so it will not close through employer demand alone",
-  "c": "the target should be revised downward, because the projection shows it was set unrealistically high",
-  "d": "the measurement excludes self-employed specialists, so the true figure is in reality already close to the target",
+  "q": "The State of the Digital Decade 2026 report expects about 12.2 million ICT specialists by 2030, against a target of 20 million. Which cause of the gap does it name?",
+  "a": "AI tools that already replace a large part of the demand for these specialists",
+  "b": "an insufficient supply of new entrants, such as graduates in ICT subjects",
+  "c": "a target set unrealistically high in 2022, which the report proposes to lower",
+  "d": "a counting method that leaves out the self-employed and so understates the total",
   "correct": "b",
-  "explain": "The State of the Digital Decade 2026 report (17 June 2026) counts around 10.5 million ICT specialists employed in 2025 and projects about 12.2 million by 2030 — a gap of roughly 7.8 million that reflects the supply of trained people rather than weak demand. The target is fixed in Decision (EU) 2022/2481 and can be changed only by amending it, so treating a missed projection as a reason to restate the ambition confuses measurement with policy.",
+  "explain": "The report says that the supply of new entrants remains insufficient, with 2.7 tertiary ICT graduates per 1 000 young people in 2023, and that upskilling and reskilling alone cannot make up for it. It counts 10.5 million specialists in 2025. The target is fixed in Decision (EU) 2022/2481 and can be changed only by amending it.",
   "sources": [
    {
     "doc": "sdd-2026",
@@ -4400,7 +4425,7 @@
     "quote": "First, the supply of new entrants remains insufficient. In 2023, the EU produced only 2.7 tertiary ICT graduates per 1 000 young people"
    }
   ],
-  "verified": "2026-10-27"
+  "verified": "2026-12-29"
  },
  {
   "id": 2080,
@@ -4534,13 +4559,13 @@
  {
   "id": 2086,
   "cat": "EU Digital Policy & Strategy",
-  "q": "Presenting a model evaluation to a non-technical audience, the most honest way to convey uncertainty around a reported 92% accuracy is to:",
-  "a": "compare the figure with human performance on the same task, giving the audience a familiar reference",
-  "b": "round the figure down to 90% so that the audience does not overinterpret the precision of the result",
-  "c": "present only the confidence interval, so that the audience sees a statistical range rather than a point",
-  "d": "state the test conditions and the population it was measured on, and say where it is likely to be worse",
+  "q": "A model scored 92% accuracy in an evaluation. What does a non-technical audience need in order to judge whether that figure will hold in its own setting?",
+  "a": "the human score on the same task, which shows how demanding the test material was",
+  "b": "the figure rounded down to 90%, so that the precision of the result is not overread",
+  "c": "the confidence interval of the score, which shows how it would vary in new settings",
+  "d": "the test conditions and population, and where the model is likely to do worse",
   "correct": "d",
-  "explain": "A headline metric means something only with its test set, its population and its known failure modes, which is what lets a policy audience judge whether it transfers to their setting. A human baseline is a useful device but says nothing about where the model's errors fall and misleads if it was measured under different conditions."
+  "explain": "Whether a result carries over depends on how far the new setting resembles the test: its conditions, its population and the known weak spots. The confidence interval is the tempting answer, but it describes sampling error within the tested population and says nothing about a different one."
  },
  {
   "id": 2087,

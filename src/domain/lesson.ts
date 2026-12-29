@@ -1,7 +1,7 @@
 import type { ExamGroup, Question } from './types'
-import { questionsForGroup, getQuestion } from './questions'
+import { questionsForGroup, getQuestion, hasTwinIn } from './questions'
 import { EXAM } from './exam'
-import { sample, shuffle, type Rng } from './rng'
+import { shuffle, type Rng } from './rng'
 import { dueForReview, isMastered, statFor, type ProgressData } from './progress'
 
 /** A daily lesson is short and always finishable — Duolingo-style. */
@@ -24,7 +24,7 @@ export function buildLesson(
 ): Question[] {
   const used = new Set<number>()
   const take = (q: Question | undefined) => {
-    if (q && !used.has(q.id)) {
+    if (q && !used.has(q.id) && !hasTwinIn(q.id, used)) {
       used.add(q.id)
       return true
     }
@@ -53,9 +53,13 @@ export function buildLesson(
     const pool = questionsForGroup(part.group as ExamGroup).filter(
       (q) => !used.has(q.id) && unmasteredFresh(q),
     )
-    for (const q of sample(pool, want, rng)) {
-      if (fresh.length >= newCount) break
-      if (take(q)) fresh.push(q)
+    let got = 0
+    for (const q of shuffle(pool, rng)) {
+      if (got >= want || fresh.length >= newCount) break
+      if (take(q)) {
+        fresh.push(q)
+        got++
+      }
     }
   }
 

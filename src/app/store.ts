@@ -97,6 +97,9 @@ export function linkedIds(search: string): number[] {
   return raw.split(',').map(Number).filter((n) => Number.isInteger(n) && n > 0)
 }
 
+/** Each round gets its own option order. */
+const roundSeed = (rng: Rng) => Math.floor(rng() * 2 ** 32)
+
 function begin(state: AppState, mode: Mode, session: SessionState): AppState {
   return {
     ...state,
@@ -145,7 +148,7 @@ function step(state: AppState, action: Action): AppState {
       return begin(
         state,
         'lesson',
-        createSession(buildLesson(state.progress, action.rng)),
+        createSession(buildLesson(state.progress, action.rng), roundSeed(action.rng)),
       )
 
     case 'startPractice': {
@@ -157,25 +160,25 @@ function step(state: AppState, action: Action): AppState {
             action.rng,
             state.progress,
           )
-      return begin(state, 'practice', createSession(qs))
+      return begin(state, 'practice', createSession(qs, roundSeed(action.rng)))
     }
 
     case 'startReview': {
       // ids: one round's mistakes (results screen); otherwise the global review queue.
       const qs = action.ids ? questionsFor(action.ids) : reviewQuestions(state.progress)
-      return begin(state, 'review', createSession(qs))
+      return begin(state, 'review', createSession(qs, roundSeed(action.rng)))
     }
 
     case 'startBookmarks':
       return begin(
         state,
         'bookmarks',
-        createSession(shuffle(bookmarkedQuestions(state.progress), action.rng)),
+        createSession(shuffle(bookmarkedQuestions(state.progress), action.rng), roundSeed(action.rng)),
       )
 
     case 'startExam':
       return {
-        ...begin(state, 'exam', createSession(buildExam(action.rng, state.progress))),
+        ...begin(state, 'exam', createSession(buildExam(action.rng, state.progress), roundSeed(action.rng))),
         examEndsAt: action.now + EXAM.timeLimitMinutes * 60 * 1000,
       }
 
