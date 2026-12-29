@@ -22,7 +22,9 @@ npm test            # vitest run
 npm run e2e         # playwright test (builds + previews on :4173, writes shots to e2e/shots/)
 ```
 Gate: typecheck · test · build must pass (CI is `.github/workflows/ci.yml`, stamped from
-`docs/standards/ci.template.yml`). Block only on these; e2e also runs in CI on every PR.
+`docs/standards/ci.template.yml`). Block only on these. CI runs e2e after the merge, on main, not on a PR:
+run `npm run e2e` before merging a change to rounds, questions or screens.
+New questions: `node scripts/check-drafts.mjs drafts.json`, then a second author answers and disputes them without the key.
 
 ## Run / verify a change in the real app
 ```bash
