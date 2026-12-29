@@ -4,7 +4,7 @@
  * Every answer already counts in progress the moment it is given. This module keeps the
  * round itself, so a lesson or practice round left early waits on home with "Continue" and
  * "New round":
- *  - Continue resumes the same questions (option order is fixed, A–D) at the first unanswered.
+ *  - Continue resumes the same questions in the same option order, at the first unanswered.
  *  - New round replaces it.
  * Streaks and completion events count only a finished round (see `completionEvent`).
  * The exam simulation is never kept: left early, its answers stay in progress, with no attempt
@@ -15,7 +15,7 @@
  */
 import type { CategoryName, Choice } from './types'
 import { CATEGORY_NAMES, getQuestion } from './questions'
-import { isFinished, type AnswerRecord, type SessionState } from './session'
+import { createSession, isFinished, type AnswerRecord, type SessionState } from './session'
 import { storage } from './storage'
 
 export type ResumableMode = 'lesson' | 'practice' | 'review' | 'bookmarks'
@@ -32,6 +32,8 @@ export interface RoundSnapshot {
   ids: number[]
   /** The answers given, in the order given. */
   answers: { id: number; choice: Choice }[]
+  /** The round's option order. Absent in rounds saved before orders were mixed. */
+  seed?: number
   /** Practice only: the filter the round was built from, so "New round" rebuilds the same kind. */
   filter?: { categories: CategoryName[]; search: string }
 }
@@ -55,6 +57,7 @@ export function snapshotRound(
     ids: session.questions.map((q) => q.id),
     answers: session.records.map((r) => ({ id: r.id, choice: r.choice })),
   }
+  if (session.seed !== undefined) snap.seed = session.seed
   if (mode === 'practice' && filter) {
     snap.filter = { categories: [...filter.categories], search: filter.search }
   }
@@ -69,7 +72,7 @@ export function snapshotRound(
 export function restoreRound(snap: RoundSnapshot): SessionState | null {
   const questions = snap.ids.map((id) => getQuestion(id))
   if (questions.length === 0 || questions.some((q) => q === undefined)) return null
-  const qs = questions as NonNullable<(typeof questions)[number]>[]
+  const qs = createSession(questions as NonNullable<(typeof questions)[number]>[], snap.seed).questions
   const byId = new Map(qs.map((q) => [q.id, q]))
   const records: AnswerRecord[] = []
   const chosen: Record<number, Choice> = {}
@@ -80,7 +83,7 @@ export function restoreRound(snap: RoundSnapshot): SessionState | null {
     chosen[a.id] = a.choice
   }
   const firstOpen = qs.findIndex((q) => chosen[q.id] === undefined)
-  return { questions: qs, index: firstOpen === -1 ? qs.length - 1 : firstOpen, records, chosen }
+  return { questions: qs, index: firstOpen === -1 ? qs.length - 1 : firstOpen, records, chosen, seed: snap.seed }
 }
 
 /** Accept only a well-formed snapshot (storage is user-writable and may be from an old build). */
@@ -103,6 +106,7 @@ export function sanitizeRound(raw: unknown): RoundSnapshot | null {
   )
   if (answers.length === 0) return null
   const snap: RoundSnapshot = { v: 1, mode: r.mode as ResumableMode, ids: r.ids as number[], answers }
+  if (Number.isInteger(r.seed)) snap.seed = r.seed as number
   const f = r.filter as { categories?: unknown; search?: unknown } | undefined
   if (snap.mode === 'practice' && f && Array.isArray(f.categories)) {
     snap.filter = {

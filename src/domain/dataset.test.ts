@@ -9,10 +9,6 @@ describe('dataset invariants', () => {
     expect(ids.length).toBe(META.totalQuestions)
   })
 
-  it('has no duplicate pairs (none declared for this dataset)', () => {
-    expect(META.duplicatePairs).toEqual([])
-  })
-
   it('every question has four non-empty options and a rationale', () => {
     for (const q of ALL_QUESTIONS) {
       expect(q.a.length).toBeGreaterThan(0)

@@ -16,6 +16,17 @@ export function getQuestion(id: number): Question | undefined {
   return BY_ID.get(id)
 }
 
+const TWINS = new Map<number, number[]>()
+for (const [a, b] of META.duplicatePairs) {
+  TWINS.set(a, [...(TWINS.get(a) ?? []), b])
+  TWINS.set(b, [...(TWINS.get(b) ?? []), a])
+}
+
+/** True when a question already drawn tests the same fact (`duplicatePairs` in meta.json). */
+export function hasTwinIn(id: number, drawn: ReadonlySet<number>): boolean {
+  return (TWINS.get(id) ?? []).some((t) => drawn.has(t))
+}
+
 export function byCategory(cat: CategoryName): Question[] {
   return ALL_QUESTIONS.filter((q) => q.cat === cat)
 }
